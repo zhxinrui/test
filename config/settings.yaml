@@ -1,0 +1,89 @@
+# 非密钥配置。单位和关键词按需填写；密钥放 .env。
+
+site:
+  base_url: https://www.gdydb2b.com
+
+watch:
+  orgs: []
+  # 标题含任一关键词即保留。按资质写常见叫法，不用「电力」「水电」「工程」等过宽词。
+  titles:
+    # 防水防腐保温
+    - 防腐
+    - 防腐蚀
+    - 防渗
+    - 防水
+    - 保温
+    - 阴极保护
+    - 热喷涂
+    - 烟囱
+    - PVC
+    - 渗漏
+    - 裂缝
+    
+    # 水利水电、水工金属、河湖整治、水利水电机电
+    - 水利
+    - 水电站
+    - 水库
+    - 大坝
+    - 坝体
+    - 灌浆
+    - 船闸
+    - 堤防
+    - 河道
+    - 河湖
+    - 启闭机
+    - 闸门
+    - 拦污栅
+    - 压力钢管
+    - 门槽
+    - 埋件
+    - 水工金属
+    - 金属结构
+    - 水轮机
+    # 电力施工
+    - 防火封堵
+    - 变电站
+    - 升压站
+    - 送出线路
+    - 线路工程    
+    # 机电、建筑机电安装、起重吊装
+    - 机电安装
+    - 起重
+    - 吊装
+    - 起重机
+    # 环保
+    - 脱硫
+    - 脱硝
+    - 除尘
+    - 废水
+    - 污水处理
+    - 环保
+    
+  exclude_titles:
+    - 办公家具
+    - 工作服
+    - 绿化
+    - 劳保
+  kinds:
+    - tender
+    - inquiry
+  categories: []
+
+collect:
+  # 近几天：2 表示最近 2 天
+  lookback_days: 2
+  max_pages: 20
+  page_size: 50
+  request_interval_sec: 1.2
+
+schedule:
+  hour: 8
+  minute: 0
+  timezone: Asia/Shanghai
+
+mail:
+  smtp_host: smtp.qq.com
+  smtp_port: 465
+  use_ssl: true
+  send: false
+  send_empty: true
