@@ -18,6 +18,18 @@ watch:
   # 招标类型，对应站点 attribute3，如 自愿招标、粤采易公告
   categories: []
 
+# semantic：招标和询价都按资质文件判断；keyword 只用上面的 titles。
+match:
+  mode: keyword
+  profile: 资质.md
+  max_notices: 400
+  content_chars: 1800
+  batch_size: 8
+
+llm:
+  base_url: https://api.deepseek.com
+  model: deepseek-chat
+
 collect:
   lookback_days: 3
   max_pages: 20

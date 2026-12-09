@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File .\uninstall_daily_task.ps1

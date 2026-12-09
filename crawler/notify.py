@@ -68,7 +68,11 @@ def _fmt(value: datetime | None) -> str:
     return value.strftime("%Y-%m-%d %H:%M") if value else "-"
 
 
-def _rows(notices: list[Notice]) -> str:
+def _has_reason(notices: list[Notice]) -> bool:
+    return any(notice.extra.get("qualification") or notice.extra.get("reason") for notice in notices)
+
+
+def _rows(notices: list[Notice], show_reason: bool) -> str:
     parts: list[str] = []
     for notice in notices:
         org = html.escape(notice.org or "-")
@@ -77,6 +81,11 @@ def _rows(notices: list[Notice]) -> str:
         category = html.escape(notice.category or "-")
         url = html.escape(notice.url)
         login = html.escape(notice.login_url or notice.url)
+        reason_cells = ""
+        if show_reason:
+            qualification = html.escape(str(notice.extra.get("qualification") or "-"))
+            reason = html.escape(str(notice.extra.get("reason") or "-"))
+            reason_cells = f"<td>{qualification}</td><td>{reason}</td>"
         parts.append(
             "<tr>"
             f"<td>{html.escape(notice.kind_label)}</td>"
@@ -88,6 +97,7 @@ def _rows(notices: list[Notice]) -> str:
             f"<td>{_fmt(notice.deadline)}</td>"
             f"<td><a href=\"{url}\" target=\"_blank\" rel=\"noopener\">打开详情</a>"
             f" · <a href=\"{login}\" target=\"_blank\" rel=\"noopener\">登录后台</a></td>"
+            f"{reason_cells}"
             "</tr>"
         )
     return "\n".join(parts)
@@ -95,26 +105,44 @@ def _rows(notices: list[Notice]) -> str:
 
 def build_email(settings: Settings, notices: list[Notice], now: datetime) -> tuple[str, str]:
     date_label = now.strftime("%Y-%m-%d")
+    semantic = settings.match_mode == "semantic"
     if notices:
-        subject = f"粤电商务网提醒 {date_label}：{len(notices)} 条匹配公告"
-        intro = f"共 {len(notices)} 条近 {settings.lookback_days} 天招标/询价公告命中关注条件。本期不含附件。"
+        subject = f"粤电商务网提醒 {date_label}：{len(notices)} 条{'推荐' if semantic else '匹配'}公告"
+        if semantic:
+            intro = (
+                f"按资质说明，从近 {settings.lookback_days} 天的招标公告和询价公告中推荐 {len(notices)} 条。"
+                "有正文时看标题和正文，没有正文时按标题判断。维护、保养、检修一并推荐。本期不含附件。"
+            )
+        else:
+            intro = f"共 {len(notices)} 条近 {settings.lookback_days} 天招标/询价公告命中关注条件。本期不含附件。"
     else:
-        subject = f"粤电商务网提醒 {date_label}：无匹配公告"
-        intro = "本次窗口内没有命中关注单位或项目名称的新公告。"
+        subject = f"粤电商务网提醒 {date_label}：无{'推荐' if semantic else '匹配'}公告"
+        intro = (
+            "本次窗口内没有判断为资质可承接的公告。"
+            if semantic
+            else "本次窗口内没有命中关注单位或项目名称的新公告。"
+        )
 
     org_text = "、".join(settings.org_keywords) or "不限"
-    title_text = "、".join(settings.title_keywords) or "不限"
     exclude_text = "、".join(settings.exclude_title_keywords) or "无"
     kind_text = "、".join(settings.notice_kinds) or "不限"
     category_text = "、".join(settings.category_keywords) or "不限"
-    table = _rows(notices) if notices else "<tr><td colspan='8'>无</td></tr>"
+    show_reason = _has_reason(notices)
+    colspan = 10 if show_reason else 8
+    table = _rows(notices, show_reason) if notices else f"<tr><td colspan='{colspan}'>无</td></tr>"
+    if semantic:
+        focus = f"判断方式：按 {html.escape(settings.profile_path.name)} 理解标题和正文<br>"
+    else:
+        title_text = "、".join(settings.title_keywords) or "不限"
+        focus = f"项目名称：{html.escape(title_text)}<br>"
+    reason_heads = "<th>对应资质</th><th>推荐理由</th>" if show_reason else ""
 
     body = f"""
     <p>{html.escape(intro)}</p>
     <p>
       近几天：{settings.lookback_days} 天<br>
       关注单位：{html.escape(org_text)}<br>
-      项目名称：{html.escape(title_text)}<br>
+      {focus}
       排除项目名称：{html.escape(exclude_text)}<br>
       公告类型：{html.escape(kind_text)}<br>
       项目类型：{html.escape(category_text)}
@@ -130,6 +158,7 @@ def build_email(settings: Settings, notices: list[Notice], now: datetime) -> tup
           <th>发布时间</th>
           <th>截止时间</th>
           <th>链接</th>
+          {reason_heads}
         </tr>
       </thead>
       <tbody>
@@ -198,9 +227,15 @@ def format_email_preview(subject: str, notices: list[Notice]) -> str:
         lines.append("（无匹配招标公告）")
         return "\n".join(lines)
     for notice in notices:
+        qualification = notice.extra.get("qualification") or ""
+        reason = notice.extra.get("reason") or ""
+        extra = ""
+        if qualification or reason:
+            extra = f"  资质：{qualification}\n  理由：{reason}\n"
         lines.append(
             f"[{notice.kind_label}] {notice.org}\n"
             f"  项目：{notice.title}\n"
+            f"{extra}"
             f"  单号：{notice.number}  类型：{notice.category or '-'}\n"
             f"  发布：{_fmt(notice.published_at)}  截止：{_fmt(notice.deadline)}\n"
             f"  打开详情：{notice.url}\n"

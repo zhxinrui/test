@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File .\install_daily_task.ps1

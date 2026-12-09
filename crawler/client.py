@@ -185,12 +185,17 @@ def fill_tender_details(settings: Settings, notices: list[Notice], log: Callable
         return
     with PortalClient(settings) as client:
         for index, notice in enumerate(tenders):
-            detail = client.fetch_tender_detail(notice.number)
+            try:
+                detail = client.fetch_tender_detail(notice.number)
+            except Exception as exc:
+                logger.warning("招标详情失败 %s：%s", notice.number, exc)
+                detail = {}
             html = str(detail.get("infoContent") or "").strip()
             if html:
                 notice.content_html = html
             if log:
-                log(f"已拉取招标详情 {notice.number}（{index + 1}/{len(tenders)}）")
+                state = "已拉取招标详情" if notice.content_html else "未取到招标正文"
+                log(f"{state} {notice.number}（{index + 1}/{len(tenders)}）")
             if index < len(tenders) - 1:
                 client._sleep()
 

@@ -52,6 +52,14 @@ def _as_bool(value: Any, default: bool) -> bool:
     return str(value).strip().lower() in {"1", "true", "yes", "y", "on"}
 
 
+def _profile_path(value: Any) -> Path:
+    text = str(value or "资质.md").strip() or "资质.md"
+    path = Path(text)
+    if not path.is_absolute():
+        path = ROOT / path
+    return path
+
+
 def _dig(data: dict[str, Any], *keys: str, default: Any = None) -> Any:
     cur: Any = data
     for key in keys:
@@ -88,6 +96,14 @@ class Settings:
     mail_use_ssl: bool = True
     send_empty: bool = True
     send_mail: bool = False
+    match_mode: str = "keyword"
+    profile_path: Path = field(default_factory=lambda: ROOT / "资质.md")
+    match_max_notices: int = 80
+    match_content_chars: int = 1800
+    match_batch_size: int = 8
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-chat"
+    llm_api_key: str = ""
     data_dir: Path = field(default_factory=lambda: ROOT / "data")
 
     @property
@@ -111,6 +127,13 @@ class Settings:
                 "发信配置不完整："
                 + "、".join(missing)
                 + "。请写入 .env，或用 --mail-to / --smtp-user / --smtp-password 传入。"
+            )
+
+    def require_llm(self) -> None:
+        if not self.llm_api_key:
+            raise SystemExit(
+                "语义推荐需要模型密钥。请在 .env 增加一行 LLM_API_KEY=你的密钥。"
+                "接口地址和模型名在 config/settings.yaml 的 llm 段，默认是 DeepSeek。"
             )
 
 
@@ -150,6 +173,15 @@ def load_settings(args: argparse.Namespace | None = None) -> Settings:
         mail_use_ssl=_as_bool(_dig(raw, "mail", "use_ssl"), True),
         send_empty=_as_bool(_dig(raw, "mail", "send_empty"), True),
         send_mail=_as_bool(_dig(raw, "mail", "send"), False),
+        match_mode=str(_dig(raw, "match", "mode", default="keyword") or "keyword").strip().lower(),
+        profile_path=_profile_path(_dig(raw, "match", "profile", default="资质.md")),
+        match_max_notices=_as_int(_dig(raw, "match", "max_notices"), 80),
+        match_content_chars=_as_int(_dig(raw, "match", "content_chars"), 1800),
+        match_batch_size=_as_int(_dig(raw, "match", "batch_size"), 8),
+        llm_base_url=os.getenv("LLM_BASE_URL")
+        or str(_dig(raw, "llm", "base_url", default="https://api.deepseek.com")),
+        llm_model=os.getenv("LLM_MODEL") or str(_dig(raw, "llm", "model", default="deepseek-chat")),
+        llm_api_key=os.getenv("LLM_API_KEY", ""),
     )
 
     if os.getenv("ORG_KEYWORDS"):
@@ -164,6 +196,8 @@ def load_settings(args: argparse.Namespace | None = None) -> Settings:
         settings.category_keywords = _as_list(os.getenv("CATEGORY_KEYWORDS"))
     if os.getenv("LOOKBACK_DAYS"):
         settings.lookback_days = _as_int(os.getenv("LOOKBACK_DAYS"), settings.lookback_days)
+    if os.getenv("MATCH_MODE"):
+        settings.match_mode = os.getenv("MATCH_MODE", "").strip().lower()
 
     if args is not None:
         if getattr(args, "orgs", None):
@@ -201,6 +235,12 @@ def load_settings(args: argparse.Namespace | None = None) -> Settings:
     else:
         settings.lookback_days = max(1, (int(since_hours) + 23) // 24)
     settings.notice_kinds = [kind.lower() for kind in settings.notice_kinds]
+    if settings.match_mode not in {"keyword", "semantic"}:
+        raise SystemExit(f"不支持的匹配方式：{settings.match_mode}。可选 keyword、semantic。")
+    if settings.match_batch_size < 1:
+        settings.match_batch_size = 1
+    if settings.match_max_notices < 1:
+        settings.match_max_notices = 1
     unknown = [kind for kind in settings.notice_kinds if kind not in {"tender", "inquiry"}]
     if unknown:
         raise SystemExit(f"不支持的公告类型：{', '.join(unknown)}。可选 tender、inquiry。")

@@ -5,7 +5,7 @@ site:
 
 watch:
   orgs: []
-  # 标题含任一关键词即保留。按资质写常见叫法，不用「电力」「水电」「工程」等过宽词。
+  # 仅 match.mode 为 keyword 时使用。semantic 按资质.md 理解标题和正文，不看下面这些词。
   titles:
     # 防水防腐保温
     - 防腐
@@ -68,6 +68,19 @@ watch:
     - tender
     - inquiry
   categories: []
+
+# semantic：招标和询价都按资质.md 判断。没有正文时看标题。keyword：只用 watch.titles。
+match:
+  mode: semantic
+  profile: 资质.md
+  max_notices: 400
+  content_chars: 1800
+  batch_size: 8
+
+# 密钥只放 .env 的 LLM_API_KEY。可用 LLM_BASE_URL、LLM_MODEL 覆盖这里。
+llm:
+  base_url: https://api.deepseek.com
+  model: deepseek-chat
 
 collect:
   # 近几天：2 表示最近 2 天
